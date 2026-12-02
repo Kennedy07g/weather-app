@@ -4,11 +4,7 @@ A weather app built with plain HTML, CSS and JavaScript. Search any city to see 
 
 **Live demo:** https://kennedy07g.github.io/weather-app/
 
-![Weather App screenshot - London](screenshot%201.png)
-
-![Weather App screenshot - New Zealand](screenshot%202.png)
-
-![Weather App screenshot - Lagos](screenshot%203.png)
+![Weather App screenshot](screenshot.png)
 
 ## Features
 
