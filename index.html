@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather App</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#0ea5e9,#1e3a8a);color:#fff;font-family:system-ui,sans-serif;padding:16px}
+  .card{width:100%;max-width:400px;background:rgba(15,23,42,.65);border-radius:20px;padding:24px;backdrop-filter:blur(8px)}
+  h1{margin:0 0 16px;text-align:center;font-size:24px}
+  form{display:flex;gap:8px}
+  input{flex:1;padding:12px;border:0;border-radius:10px;background:rgba(255,255,255,.15);color:#fff;font-size:16px}
+  input::placeholder{color:#cbd5e1}
+  input:focus{outline:2px solid #38bdf8}
+  button{cursor:pointer;border:0;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:600;padding:0 18px;font-size:16px}
+  #result{margin-top:20px;text-align:center}
+  .icon{font-size:64px}
+  .temp{font-size:56px;font-weight:700}
+  .city{font-size:20px;margin-bottom:4px}
+  .desc{color:#cbd5e1;margin-bottom:16px}
+  .stats{display:flex;justify-content:space-around;margin-bottom:20px;color:#e2e8f0}
+  .forecast{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .day{background:rgba(255,255,255,.1);border-radius:12px;padding:10px 4px;font-size:13px}
+  .day .e{font-size:22px}
+  .msg{color:#fecaca}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Weather</h1>
+  <form id="form">
+    <input id="city" placeholder="Search a city..." autocomplete="off" required>
+    <button type="submit">Search</button>
+  </form>
+  <div id="result"></div>
+</div>
+
+<script>
+  const form = document.getElementById('form');
+  const cityInput = document.getElementById('city');
+  const result = document.getElementById('result');
+
+  // Weather codes from Open-Meteo, turned into an emoji and a description
+  function codeInfo(c) {
+    if (c === 0) return ['☀️', 'Clear sky'];
+    if (c === 1) return ['🌤️', 'Mainly clear'];
+    if (c === 2) return ['⛅', 'Partly cloudy'];
+    if (c === 3) return ['☁️', 'Overcast'];
+    if (c === 45 || c === 48) return ['🌫️', 'Fog'];
+    if (c >= 51 && c <= 57) return ['🌦️', 'Drizzle'];
+    if (c >= 61 && c <= 67) return ['🌧️', 'Rain'];
+    if (c >= 71 && c <= 77) return ['❄️', 'Snow'];
+    if (c >= 80 && c <= 82) return ['🌧️', 'Rain showers'];
+    if (c === 85 || c === 86) return ['🌨️', 'Snow showers'];
+    if (c >= 95) return ['⛈️', 'Thunderstorm'];
+    return ['🌡️', 'Unknown'];
+  }
+
+  function showMessage(text) {
+    result.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'msg';
+    p.textContent = text;
+    result.appendChild(p);
+  }
+
+  async function getWeather(name) {
+    showMessage('Loading...');
+    try {
+      // Step 1: turn the city name into coordinates
+      const geoRes = await fetch(
+        'https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(name));
+      const geo = await geoRes.json();
+      if (!geo.results || geo.results.length === 0) {
+        showMessage('City not found. Check the spelling and try again.');
+        return;
+      }
+      const place = geo.results[0];
+
+      // Step 2: get the weather for those coordinates
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.latitude +
+        '&longitude=' + place.longitude +
+        '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min' +
+        '&timezone=auto&forecast_days=5';
+      const res = await fetch(url);
+      const data = await res.json();
+      draw(place, data);
+    } catch (err) {
+      showMessage('Could not load the weather. Check your internet and try again.');
+    }
+  }
+
+  function draw(place, data) {
+    const cur = data.current;
+    const [icon, desc] = codeInfo(cur.weather_code);
+
+    let days = '';
+    data.daily.time.forEach((d, i) => {
+      const name = new Date(d + 'T00:00').toLocaleDateString('en', { weekday: 'short' });
+      const [e] = codeInfo(data.daily.weather_code[i]);
+      days += '<div class="day"><div>' + name + '</div><div class="e">' + e + '</div>' +
+        '<div>' + Math.round(data.daily.temperature_2m_max[i]) + '°</div>' +
+        '<div>' + Math.round(data.daily.temperature_2m_min[i]) + '°</div></div>';
+    });
+
+    result.innerHTML =
+      '<div class="icon">' + icon + '</div>' +
+      '<div class="temp">' + Math.round(cur.temperature_2m) + '°C</div>' +
+      '<div class="city" id="place"></div>' +
+      '<div class="desc">' + desc + '</div>' +
+      '<div class="stats"><span>💧 ' + cur.relative_humidity_2m + '%</span>' +
+      '<span>💨 ' + cur.wind_speed_10m + ' km/h</span></div>' +
+      '<div class="forecast">' + days + '</div>';
+
+    // textContent keeps the place name safe from stray HTML
+    document.getElementById('place').textContent =
+      place.name + (place.country ? ', ' + place.country : '');
+  }
+
+  form.onsubmit = e => {
+    e.preventDefault();
+    const name = cityInput.value.trim();
+    if (name) getWeather(name);
+  };
+
+  getWeather('Abuja');
+</script>
+</body>
+</html>
